@@ -293,6 +293,64 @@ export function createShuttleMesh(): ShuttleMeshParts {
   return { group, corkMat, featherMat };
 }
 
+type HighlightableMaterial =
+  | THREE.MeshStandardMaterial
+  | THREE.MeshLambertMaterial
+  | THREE.MeshPhongMaterial;
+
+interface HighlightEntry {
+  mat: HighlightableMaterial;
+  baseColor: THREE.Color;
+  baseEmissive: THREE.Color;
+}
+
+function isHighlightableMaterial(
+  mat: THREE.Material,
+): mat is HighlightableMaterial {
+  return 'color' in mat && 'emissive' in mat;
+}
+
+function prepareLoadedShuttleModel(loadedModel: THREE.Group): {
+  group: THREE.Group;
+  highlightEntries: HighlightEntry[];
+} {
+  const group = loadedModel.clone(true);
+  group.name = 'ShuttlecockGLB';
+  group.scale.setScalar(SHUTTLE.visualScale);
+
+  const highlightEntries: HighlightEntry[] = [];
+
+  group.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    obj.castShadow = true;
+
+    const processMat = (original: THREE.Material): THREE.Material => {
+      const cloned = original.clone();
+      const isTarget =
+        cloned.name === 'Cork' ||
+        cloned.name === 'Feather' ||
+        cloned.name.startsWith('Cork.') ||
+        cloned.name.startsWith('Feather.');
+      if (isTarget && isHighlightableMaterial(cloned)) {
+        highlightEntries.push({
+          mat: cloned,
+          baseColor: cloned.color.clone(),
+          baseEmissive: cloned.emissive.clone(),
+        });
+      }
+      return cloned;
+    };
+
+    if (Array.isArray(obj.material)) {
+      obj.material = obj.material.map(processMat);
+    } else if (obj.material) {
+      obj.material = processMat(obj.material);
+    }
+  });
+
+  return { group, highlightEntries };
+}
+
 export class Shuttle {
   public readonly mesh: THREE.Group;
   public readonly trail: THREE.Line;
@@ -308,8 +366,7 @@ export class Shuttle {
   public readonly predictedLanding = new THREE.Vector3();
   public hasPredictedLanding = false;
 
-  private readonly corkMat: THREE.MeshLambertMaterial;
-  private readonly featherMat: THREE.MeshLambertMaterial;
+  private readonly highlightEntries: HighlightEntry[];
   private highlighted = false;
 
   private readonly launchPos = new THREE.Vector3();
@@ -325,11 +382,27 @@ export class Shuttle {
   private readonly trailGeometry: THREE.BufferGeometry;
   private trailCount = 0;
 
-  constructor() {
-    const parts = createShuttleMesh();
-    this.mesh = parts.group;
-    this.corkMat = parts.corkMat;
-    this.featherMat = parts.featherMat;
+  constructor(loadedModel: THREE.Group | null = null) {
+    if (loadedModel) {
+      const prepared = prepareLoadedShuttleModel(loadedModel);
+      this.mesh = prepared.group;
+      this.highlightEntries = prepared.highlightEntries;
+    } else {
+      const parts = createShuttleMesh();
+      this.mesh = parts.group;
+      this.highlightEntries = [
+        {
+          mat: parts.corkMat,
+          baseColor: parts.corkMat.color.clone(),
+          baseEmissive: parts.corkMat.emissive.clone(),
+        },
+        {
+          mat: parts.featherMat,
+          baseColor: parts.featherMat.color.clone(),
+          baseEmissive: parts.featherMat.emissive.clone(),
+        },
+      ];
+    }
     this.mesh.visible = false;
 
     // Motion trail line
@@ -408,16 +481,14 @@ export class Shuttle {
   public setHighlight(inZone: boolean): void {
     if (this.highlighted === inZone) return;
     this.highlighted = inZone;
-    if (inZone) {
-      this.featherMat.color.setHex(SHUTTLE.inZoneHighlightColor);
-      this.featherMat.emissive.setHex(SHUTTLE.inZoneEmissiveColor);
-      this.corkMat.color.setHex(SHUTTLE.inZoneHighlightColor);
-      this.corkMat.emissive.setHex(SHUTTLE.inZoneEmissiveColor);
-    } else {
-      this.featherMat.color.setHex(SHUTTLE.featherColor);
-      this.featherMat.emissive.setHex(0x000000);
-      this.corkMat.color.setHex(SHUTTLE.corkColor);
-      this.corkMat.emissive.setHex(0x000000);
+    for (const entry of this.highlightEntries) {
+      if (inZone) {
+        entry.mat.color.setHex(SHUTTLE.inZoneHighlightColor);
+        entry.mat.emissive.setHex(SHUTTLE.inZoneEmissiveColor);
+      } else {
+        entry.mat.color.copy(entry.baseColor);
+        entry.mat.emissive.copy(entry.baseEmissive);
+      }
     }
   }
 

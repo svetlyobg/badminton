@@ -265,6 +265,36 @@ function closestPointOnSegment(
   return out.set(a.x + abx * t, a.y + aby * t, a.z + abz * t);
 }
 
+function prepareLoadedRacketModel(loadedModel: THREE.Group): THREE.Group {
+  const group = loadedModel.clone(true);
+  group.name = 'PlayerRacketGLB';
+
+  group.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    obj.castShadow = true;
+
+    const processMat = (original: THREE.Material): THREE.Material => {
+      const cloned = original.clone();
+      if (cloned.name === 'Strings' || cloned.name.startsWith('Strings.')) {
+        cloned.transparent = true;
+        cloned.depthWrite = false;
+        cloned.opacity = RACKET.stringOpacity;
+        cloned.side = THREE.DoubleSide;
+        cloned.needsUpdate = true;
+      }
+      return cloned;
+    };
+
+    if (Array.isArray(obj.material)) {
+      obj.material = obj.material.map(processMat);
+    } else if (obj.material) {
+      obj.material = processMat(obj.material);
+    }
+  });
+
+  return group;
+}
+
 export class PlayerRacket {
   public readonly mesh: THREE.Group;
   public readonly aimTargetMarker: THREE.Mesh;
@@ -303,8 +333,10 @@ export class PlayerRacket {
 
   private readonly closestScratch = new THREE.Vector3();
 
-  constructor() {
-    this.mesh = createRacketMesh();
+  constructor(loadedModel: THREE.Group | null = null) {
+    this.mesh = loadedModel
+      ? prepareLoadedRacketModel(loadedModel)
+      : createRacketMesh();
 
     // Small ground target ring on Vanko's half showing where the aim reticle points
     const markerGeo = new THREE.RingGeometry(

@@ -14,7 +14,8 @@
 
 **Играй онлайн:** [https://svetlyobg.github.io/badminton/](https://svetlyobg.github.io/badminton/)
 
-![Скрийншот от играта POV Badminton](docs/screenshot.png)
+<!-- ![Скрийншот от играта POV Badminton](docs/screenshot.png) -->
+![Скрийншот от играта POV Badminton](docs/screenshot-3d.png)
 
 ## Основни характеристики
 - **Реалистична физика на перцето:** квадратично въздушно съпротивление ($v_t \approx 6.8\text{ m/s}$), фиксирана стъпка `1/240 s` (RK2), коркът винаги сочи по посоката на полета, сблъсъци с мрежата и земята.

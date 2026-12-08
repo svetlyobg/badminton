@@ -13,6 +13,7 @@ import { buildCourtScene } from './court';
 import { GameHUD } from './hud';
 import { getShotLabel, t } from './i18n';
 import { InputManager, isTouchDevice } from './input';
+import { loadGameModels } from './models';
 import { OpponentAI } from './opponent';
 import { PlayerRacket, type MissReason } from './racket';
 import { MatchRules } from './rules';
@@ -29,7 +30,27 @@ function translateMiss(reason: MissReason): string {
   }
 }
 
-function init(): void {
+function createLoadingOverlay(container: HTMLElement): HTMLElement {
+  const el = document.createElement('div');
+  el.style.position = 'absolute';
+  el.style.inset = '0';
+  el.style.display = 'flex';
+  el.style.alignItems = 'center';
+  el.style.justifyContent = 'center';
+  el.style.background = 'rgba(28, 20, 14, 0.72)';
+  el.style.color = '#fff6dc';
+  el.style.fontFamily =
+    "'Segoe UI', 'Roboto', 'Noto Sans', system-ui, -apple-system, sans-serif";
+  el.style.fontSize = '24px';
+  el.style.fontWeight = '800';
+  el.style.letterSpacing = '1px';
+  el.style.zIndex = '90';
+  el.textContent = t('loading');
+  container.appendChild(el);
+  return el;
+}
+
+async function init(): Promise<void> {
   const container = document.getElementById('app');
   if (!container) {
     throw new Error('Missing #app container element');
@@ -48,18 +69,23 @@ function init(): void {
   renderer.toneMappingExposure = RENDERER.toneMappingExposure;
   container.appendChild(renderer.domElement);
 
+  // Preload all 3D .glb models before building the scene and start screen
+  const loadingOverlay = createLoadingOverlay(container);
+  const models = await loadGameModels();
+  loadingOverlay.remove();
+
   // Scene
   const scene = new THREE.Scene();
-  buildCourtScene(scene, isTouch);
+  buildCourtScene(scene, isTouch, models);
 
   // Core game entities
-  const shuttle = new Shuttle();
+  const shuttle = new Shuttle(models.shuttle);
   shuttle.addToScene(scene);
 
-  const racket = new PlayerRacket();
+  const racket = new PlayerRacket(models.racket);
   racket.addToScene(scene);
 
-  const opponent = new OpponentAI();
+  const opponent = new OpponentAI(models.vanko);
   opponent.addToScene(scene);
 
   const rules = new MatchRules();
@@ -512,4 +538,4 @@ function init(): void {
   requestAnimationFrame(loop);
 }
 
-init();
+void init();

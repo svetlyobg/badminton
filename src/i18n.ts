@@ -8,6 +8,7 @@ export const TRANSLATIONS = {
   en: {
     gameTitle: 'POV Badminton',
     gameSubtitle: 'Backyard Federball',
+    loading: 'Loading...',
     playerName: 'YOU',
     opponentName: 'VANKO',
 
@@ -77,6 +78,7 @@ export const TRANSLATIONS = {
   bg: {
     gameTitle: 'Бадминтон',
     gameSubtitle: 'Федербал на двора',
+    loading: 'Зареждане...',
     playerName: 'ТИ',
     opponentName: 'ВАНКО',
 

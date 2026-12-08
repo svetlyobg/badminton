@@ -348,6 +348,7 @@ export const OPPONENT = {
   hitMinY: 0.42,
   hitMaxY: 2.65,
   hitCooldownSec: 0.45,
+  leftArmSwingFactor: 0.6, // anti-phase arm swing amplitude relative to leg stride
 
   // Return targeting on player's (+Z) half
   returnTargetMarginX: 0.55, // keep random targets inside sidelines by margin
@@ -455,6 +456,7 @@ export const SURROUNDINGS = {
   fenceBackZ: -10.0,
   fenceFrontZ: 10.5,
   fenceHeight: 1.75,
+  fencePanelWidth: 2.0, // fence_panel.glb tile width (meters)
   fencePlankWidth: 0.22,
   fencePlankGap: 0.04,
   fencePlankThickness: 0.04,
@@ -463,6 +465,8 @@ export const SURROUNDINGS = {
   fenceRailThickness: 0.06,
 
   // Trees (plum & apple trees around the yard)
+  treeRefTrunkHeight: 2.3,
+  treeRefCrownRadius: 2.1,
   trees: [
     { x: -6.2, z: -3.2, trunkHeight: 2.3, trunkRadius: 0.22, crownRadius: 2.1, fruit: 'plum' as const },
     { x: 6.4, z: 2.2, trunkHeight: 2.4, trunkRadius: 0.24, crownRadius: 2.2, fruit: 'apple' as const },
@@ -487,10 +491,10 @@ export const SURROUNDINGS = {
     grapeRadius: 0.14,
   },
 
-  // Vegetable patch (pumpkins & tomato bushes near the arbor)
+  // Vegetable patch next to the arbor (not underneath it)
   gardenPatch: {
     x: 5.4,
-    z: -3.8,
+    z: 0.2,
     width: 2.4,
     depth: 4.2,
     height: 0.06,
@@ -508,7 +512,16 @@ export const SURROUNDINGS = {
     tomatoFruitRadius: 0.06,
   },
 
+  // Small yard props outside the court (bucket near left tree, shovel leaning on right fence)
+  props: {
+    bucket: { x: -5.3, z: -2.4, rotY: 0.45 },
+    shovel: { x: 8.2, z: -0.4, rotY: -Math.PI * 0.5, rotX: -0.18 },
+  },
+
   // Village houses with white walls and red clay roofs behind the fence
+  houseRefWidth: 6.2,
+  houseRefHeight: 3.2,
+  houseRefDepth: 4.8,
   houses: [
     { x: -5.5, z: -14.2, width: 6.2, height: 3.2, depth: 4.8, roofHeight: 1.8, rotY: 0.06 },
     { x: 9.8, z: -12.5, width: 5.6, height: 3.0, depth: 4.5, roofHeight: 1.7, rotY: -0.15 },

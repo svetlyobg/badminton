@@ -1,5 +1,20 @@
 import * as THREE from 'three';
 import { COLORS, COURT, LIGHTING, MOBILE, SURROUNDINGS } from './config';
+import type { LoadedModels } from './models';
+
+function cloneModelWithShadows(
+  source: THREE.Group,
+  receiveShadow: boolean,
+): THREE.Group {
+  const clone = source.clone(true);
+  clone.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) {
+      obj.castShadow = true;
+      obj.receiveShadow = receiveShadow;
+    }
+  });
+  return clone;
+}
 
 // Deterministic pseudo-random helper for repeatable organic placement of yard details.
 function seededRandom(seed: number): () => number {
@@ -245,9 +260,50 @@ export function createNet(): THREE.Group {
   return group;
 }
 
-export function createFence(reducedDecor = false): THREE.Group {
+export function createFence(
+  reducedDecor = false,
+  fencePanelModel: THREE.Group | null = null,
+): THREE.Group {
   const group = new THREE.Group();
   group.name = 'WoodenFence';
+
+  const hx = SURROUNDINGS.fenceHalfX;
+  const bz = SURROUNDINGS.fenceBackZ;
+  const fz = SURROUNDINGS.fenceFrontZ;
+
+  // Use fence_panel.glb tiled every ~2 m when available (and not in reduced-decor mobile mode)
+  if (fencePanelModel && !reducedDecor) {
+    const addModelRun = (
+      x1: number,
+      z1: number,
+      x2: number,
+      z2: number,
+      rotY: number,
+    ): void => {
+      const dx = x2 - x1;
+      const dz = z2 - z1;
+      const totalLen = Math.hypot(dx, dz);
+      const count = Math.max(1, Math.round(totalLen / SURROUNDINGS.fencePanelWidth));
+      const tileSpan = totalLen / count;
+      const scaleX = tileSpan / SURROUNDINGS.fencePanelWidth;
+
+      for (let i = 0; i < count; i++) {
+        const t = (i + 0.5) / count;
+        const panel = cloneModelWithShadows(fencePanelModel, true);
+        panel.position.set(x1 + dx * t, 0, z1 + dz * t);
+        panel.rotation.y = rotY;
+        panel.scale.set(scaleX, 1, 1);
+        group.add(panel);
+      }
+    };
+
+    // Back & front runs along X (rotY = 0); side runs along Z (rotY = 90 deg)
+    addModelRun(-hx, bz, hx, bz, 0);
+    addModelRun(-hx, fz, hx, fz, 0);
+    addModelRun(-hx, bz, -hx, fz, Math.PI / 2);
+    addModelRun(hx, bz, hx, fz, Math.PI / 2);
+    return group;
+  }
 
   const rand = seededRandom(101);
   const plankMatA = new THREE.MeshLambertMaterial({ color: COLORS.woodFence });
@@ -319,11 +375,7 @@ export function createFence(reducedDecor = false): THREE.Group {
     group.add(runGroup);
   };
 
-  const hx = SURROUNDINGS.fenceHalfX;
-  const bz = SURROUNDINGS.fenceBackZ;
-  const fz = SURROUNDINGS.fenceFrontZ;
-
-  // Back, left, right, and behind-player fence walls
+  // Back, left, right, and behind-player fence walls (procedural fallback)
   addFenceRun(-hx, bz, hx, bz);
   addFenceRun(-hx, bz, -hx, fz);
   addFenceRun(hx, bz, hx, fz);
@@ -332,7 +384,11 @@ export function createFence(reducedDecor = false): THREE.Group {
   return group;
 }
 
-export function createTrees(reducedDecor = false): THREE.Group {
+export function createTrees(
+  reducedDecor = false,
+  treePlumModel: THREE.Group | null = null,
+  treeAppleModel: THREE.Group | null = null,
+): THREE.Group {
   const group = new THREE.Group();
   group.name = 'Trees';
 
@@ -347,6 +403,19 @@ export function createTrees(reducedDecor = false): THREE.Group {
   const appleMat = new THREE.MeshLambertMaterial({ color: COLORS.appleFruit });
 
   for (const treeSpec of SURROUNDINGS.trees) {
+    const glbSource =
+      treeSpec.fruit === 'plum' ? treePlumModel : treeAppleModel;
+    if (glbSource) {
+      const treeClone = cloneModelWithShadows(glbSource, false);
+      const scaleY = treeSpec.trunkHeight / SURROUNDINGS.treeRefTrunkHeight;
+      const scaleXZ = treeSpec.crownRadius / SURROUNDINGS.treeRefCrownRadius;
+      treeClone.position.set(treeSpec.x, 0, treeSpec.z);
+      treeClone.scale.set(scaleXZ, scaleY, scaleXZ);
+      treeClone.rotation.y = rand() * Math.PI * 2;
+      group.add(treeClone);
+      continue;
+    }
+
     const tree = new THREE.Group();
     tree.position.set(treeSpec.x, 0, treeSpec.z);
 
@@ -407,11 +476,19 @@ export function createTrees(reducedDecor = false): THREE.Group {
   return group;
 }
 
-export function createGrapeArbor(): THREE.Group {
+export function createGrapeArbor(
+  arborModel: THREE.Group | null = null,
+): THREE.Group {
+  const cfg = SURROUNDINGS.arbor;
+  if (arborModel) {
+    const clone = cloneModelWithShadows(arborModel, false);
+    clone.name = 'GrapeArborGLB';
+    clone.position.set(cfg.x, 0, cfg.z);
+    return clone;
+  }
+
   const group = new THREE.Group();
   group.name = 'GrapeArbor';
-
-  const cfg = SURROUNDINGS.arbor;
   const woodMat = new THREE.MeshLambertMaterial({ color: COLORS.woodArbor });
   const leafMat = new THREE.MeshLambertMaterial({ color: COLORS.foliageMid });
   const grapeMat = new THREE.MeshLambertMaterial({ color: COLORS.grapeFruit });
@@ -488,11 +565,19 @@ export function createGrapeArbor(): THREE.Group {
   return group;
 }
 
-export function createVegetablePatch(): THREE.Group {
+export function createVegetablePatch(
+  gardenPatchModel: THREE.Group | null = null,
+): THREE.Group {
+  const cfg = SURROUNDINGS.gardenPatch;
+  if (gardenPatchModel) {
+    const clone = cloneModelWithShadows(gardenPatchModel, true);
+    clone.name = 'GardenPatchGLB';
+    clone.position.set(cfg.x, 0, cfg.z);
+    return clone;
+  }
+
   const group = new THREE.Group();
   group.name = 'VegetablePatch';
-
-  const cfg = SURROUNDINGS.gardenPatch;
   group.position.set(cfg.x, 0, cfg.z);
 
   // Dark soil bed
@@ -541,7 +626,9 @@ export function createVegetablePatch(): THREE.Group {
   return group;
 }
 
-export function createHouses(): THREE.Group {
+export function createHouses(
+  houseModel: THREE.Group | null = null,
+): THREE.Group {
   const group = new THREE.Group();
   group.name = 'VillageHouses';
 
@@ -550,6 +637,19 @@ export function createHouses(): THREE.Group {
   const windowMat = new THREE.MeshLambertMaterial({ color: COLORS.houseWindow });
 
   for (const h of SURROUNDINGS.houses) {
+    if (houseModel) {
+      const clone = cloneModelWithShadows(houseModel, true);
+      clone.position.set(h.x, 0, h.z);
+      clone.rotation.y = h.rotY;
+      clone.scale.set(
+        h.width / SURROUNDINGS.houseRefWidth,
+        h.height / SURROUNDINGS.houseRefHeight,
+        h.depth / SURROUNDINGS.houseRefDepth,
+      );
+      group.add(clone);
+      continue;
+    }
+
     const house = new THREE.Group();
     house.position.set(h.x, 0, h.z);
     house.rotation.y = h.rotY;
@@ -603,17 +703,56 @@ export function createHills(): THREE.Group {
   return group;
 }
 
-export function buildCourtScene(scene: THREE.Scene, isMobile = false): void {
+export function createYardProps(
+  bucketModel: THREE.Group | null = null,
+  shovelModel: THREE.Group | null = null,
+): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'YardProps';
+
+  if (bucketModel) {
+    const b = SURROUNDINGS.props.bucket;
+    const bucket = cloneModelWithShadows(bucketModel, false);
+    bucket.position.set(b.x, 0, b.z);
+    bucket.rotation.y = b.rotY;
+    group.add(bucket);
+  }
+
+  if (shovelModel) {
+    const s = SURROUNDINGS.props.shovel;
+    const shovel = cloneModelWithShadows(shovelModel, false);
+    shovel.position.set(s.x, 0, s.z);
+    shovel.rotation.set(s.rotX, s.rotY, 0);
+    group.add(shovel);
+  }
+
+  return group;
+}
+
+export function buildCourtScene(
+  scene: THREE.Scene,
+  isMobile = false,
+  models?: LoadedModels,
+): void {
   const reducedDecor = isMobile && MOBILE.reducedDecor;
   createLights(scene, isMobile);
   scene.add(createGroundAndCourt());
   scene.add(createNet());
-  scene.add(createFence(reducedDecor));
-  scene.add(createTrees(reducedDecor));
+  scene.add(createFence(reducedDecor, models?.fencePanel ?? null));
+  scene.add(
+    createTrees(
+      reducedDecor,
+      models?.treePlum ?? null,
+      models?.treeApple ?? null,
+    ),
+  );
   if (!reducedDecor) {
-    scene.add(createGrapeArbor());
-    scene.add(createVegetablePatch());
+    scene.add(createGrapeArbor(models?.grapeArbor ?? null));
+    scene.add(createVegetablePatch(models?.gardenPatch ?? null));
+    scene.add(
+      createYardProps(models?.bucket ?? null, models?.shovel ?? null),
+    );
   }
-  scene.add(createHouses());
+  scene.add(createHouses(models?.house ?? null));
   scene.add(createHills());
 }

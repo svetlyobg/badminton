@@ -14,7 +14,8 @@ First-person badminton ("federball") prototype set in a sunny Bulgarian village 
 
 **Play online:** [https://svetlyobg.github.io/badminton/](https://svetlyobg.github.io/badminton/)
 
-![POV Badminton Gameplay Screenshot](docs/screenshot.png)
+<!-- ![POV Badminton Gameplay Screenshot](docs/screenshot.png) -->
+![POV Badminton Gameplay Screenshot](docs/screenshot-3d.png)
 
 ## Features
 - **Realistic shuttlecock physics:** custom quadratic aerodynamic drag ($v_t \approx 6.8\text{ m/s}$), fixed `1/240 s` RK2 integration, cork-first orientation, net & floor collisions.

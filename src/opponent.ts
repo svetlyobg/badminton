@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {
   COURT,
   OPPONENT,
+  RACKET,
   RULES,
   SHOTS,
   type Difficulty,
@@ -16,9 +17,43 @@ import {
 
 interface OpponentMeshParts {
   root: THREE.Group;
-  leftLeg: THREE.Group;
-  rightLeg: THREE.Group;
-  racketArm: THREE.Group;
+  leftLeg: THREE.Object3D | null;
+  rightLeg: THREE.Object3D | null;
+  racketArm: THREE.Object3D | null;
+  leftArm: THREE.Object3D | null;
+}
+
+function prepareLoadedOpponentModel(loadedModel: THREE.Group): OpponentMeshParts {
+  const root = loadedModel.clone(true);
+  root.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    obj.castShadow = true;
+
+    const processMat = (original: THREE.Material): THREE.Material => {
+      const cloned = original.clone();
+      if (cloned.name === 'Strings' || cloned.name.startsWith('Strings.')) {
+        cloned.transparent = true;
+        cloned.depthWrite = false;
+        cloned.opacity = RACKET.stringOpacity;
+        cloned.side = THREE.DoubleSide;
+        cloned.needsUpdate = true;
+      }
+      return cloned;
+    };
+
+    if (Array.isArray(obj.material)) {
+      obj.material = obj.material.map(processMat);
+    } else if (obj.material) {
+      obj.material = processMat(obj.material);
+    }
+  });
+
+  const leftLeg = root.getObjectByName('LeftLeg') ?? null;
+  const rightLeg = root.getObjectByName('RightLeg') ?? null;
+  const racketArm = root.getObjectByName('RacketArm') ?? null;
+  const leftArm = root.getObjectByName('LeftArm') ?? null;
+
+  return { root, leftLeg, rightLeg, racketArm, leftArm };
 }
 
 // Build placeholder stylized village kid ("Vanko") facing +Z toward the player.
@@ -100,12 +135,16 @@ export function createOpponentMesh(): OpponentMeshParts {
   hair.castShadow = true;
   root.add(hair);
 
-  // Left arm (balance arm)
+  // Left arm (balance arm, pivoted at shoulder y = 1.24, x = 0.25)
+  const leftArm = new THREE.Group();
+  leftArm.name = 'LeftArm';
+  leftArm.position.set(0.25, 1.24, 0);
   const leftArmGeo = new THREE.CylinderGeometry(0.045, 0.04, 0.44, 7);
-  const leftArm = new THREE.Mesh(leftArmGeo, skinMat);
-  leftArm.position.set(0.27, 1.06, 0.05);
-  leftArm.rotation.z = 0.35;
-  leftArm.castShadow = true;
+  const leftArmMesh = new THREE.Mesh(leftArmGeo, skinMat);
+  leftArmMesh.position.set(0.02, -0.18, 0.05);
+  leftArmMesh.rotation.z = 0.35;
+  leftArmMesh.castShadow = true;
+  leftArm.add(leftArmMesh);
   root.add(leftArm);
 
   // Right arm (racket arm, pivoted at shoulder y = 1.24, x = -0.25 since facing +Z)
@@ -135,7 +174,7 @@ export function createOpponentMesh(): OpponentMeshParts {
 
   root.add(racketArm);
 
-  return { root, leftLeg, rightLeg, racketArm };
+  return { root, leftLeg, rightLeg, racketArm, leftArm };
 }
 
 // Choose a realistic badminton return shot based on shuttle contact height.
@@ -170,9 +209,10 @@ function chooseOpponentShotType(
 export class OpponentAI {
   public readonly mesh: THREE.Group;
 
-  private readonly leftLeg: THREE.Group;
-  private readonly rightLeg: THREE.Group;
-  private readonly racketArm: THREE.Group;
+  private readonly leftLeg: THREE.Object3D | null;
+  private readonly rightLeg: THREE.Object3D | null;
+  private readonly racketArm: THREE.Object3D | null;
+  private readonly leftArm: THREE.Object3D | null;
 
   private difficulty: Difficulty = OPPONENT.defaultDifficulty;
   private posX: number = OPPONENT.homeX;
@@ -188,12 +228,15 @@ export class OpponentAI {
   private runPhase = 0;
   private swingAnim = 0;
 
-  constructor() {
-    const parts = createOpponentMesh();
+  constructor(loadedModel: THREE.Group | null = null) {
+    const parts = loadedModel
+      ? prepareLoadedOpponentModel(loadedModel)
+      : createOpponentMesh();
     this.mesh = parts.root;
     this.leftLeg = parts.leftLeg;
     this.rightLeg = parts.rightLeg;
     this.racketArm = parts.racketArm;
+    this.leftArm = parts.leftArm;
     this.mesh.position.set(this.posX, 0, this.posZ);
   }
 
@@ -310,17 +353,23 @@ export class OpponentAI {
 
     this.mesh.position.set(this.posX, 0, this.posZ);
 
-    // Simple leg run cycle & racket swing animation
+    // Simple leg run cycle, anti-phase left arm swing, & racket swing animation
     if (moved) {
       this.runPhase += dt * speed * 3.4;
       const stride = Math.sin(this.runPhase) * 0.45;
-      this.leftLeg.rotation.x = stride;
-      this.rightLeg.rotation.x = -stride;
+      if (this.leftLeg) this.leftLeg.rotation.x = stride;
+      if (this.rightLeg) this.rightLeg.rotation.x = -stride;
+      if (this.leftArm) {
+        this.leftArm.rotation.x = -stride * OPPONENT.leftArmSwingFactor;
+      }
     } else {
-      this.leftLeg.rotation.x *= 0.85;
-      this.rightLeg.rotation.x *= 0.85;
+      if (this.leftLeg) this.leftLeg.rotation.x *= 0.85;
+      if (this.rightLeg) this.rightLeg.rotation.x *= 0.85;
+      if (this.leftArm) this.leftArm.rotation.x *= 0.85;
     }
-    this.racketArm.rotation.x = this.swingAnim * 1.15;
+    if (this.racketArm) {
+      this.racketArm.rotation.x = this.swingAnim * 1.15;
+    }
 
     // Attempt return hit if shuttle is within reach on opponent's half
     if (
