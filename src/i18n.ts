@@ -13,6 +13,7 @@ export const TRANSLATIONS = {
 
     // Start / Pause / Match Over menus
     clickToPlay: 'Click to play',
+    tapToPlay: 'Tap to play',
     paused: 'Paused',
     resume: 'Resume',
     restartMatch: 'Restart match',
@@ -30,12 +31,23 @@ export const TRANSLATIONS = {
       'WASD: Move • Mouse: Aim • Left Click: Hit • Shift+Click: Drop / Net Shot • Right Click: Smash • M: Mode • Esc: Pause',
     controlsHintManual:
       'WASD: Move • Mouse: Swing • Shift: Drop / Net Shot • Hold Left Click: Smash • M: Mode • Esc: Pause',
+    controlsHintTouch:
+      'Touch & drag to aim, release to hit • DROP / SMASH buttons bottom-right',
     modeEasy: 'Easy',
     modeManual: 'Manual',
     modeShortLabel: 'Mode',
 
+    // Touch & mobile UI
+    rotatePhone: 'Rotate your phone',
+    fullscreen: 'Fullscreen',
+    exitFullscreen: 'Exit fullscreen',
+    pauseButton: 'Pause',
+    dropButton: 'DROP',
+    smashButton: 'SMASH',
+
     // Serve prompts
     yourServePrompt: 'Your serve — Click to serve',
+    yourServePromptTouch: 'Your serve — Touch & release to serve',
     opponentServePrompt: 'Vanko is serving...',
     servingBadge: 'SERVE',
 
@@ -70,6 +82,7 @@ export const TRANSLATIONS = {
 
     // Start / Pause / Match Over menus
     clickToPlay: 'Кликни за игра',
+    tapToPlay: 'Докосни за игра',
     paused: 'Пауза',
     resume: 'Продължи',
     restartMatch: 'Нов мач',
@@ -87,12 +100,23 @@ export const TRANSLATIONS = {
       'WASD: Движение • Мишка: Прицел • Ляв клик: Удар • Shift+клик: Скъсен / На мрежата • Десен клик: Забиване • M: Режим • Esc: Пауза',
     controlsHintManual:
       'WASD: Движение • Мишка: Замах • Shift: Скъсен / На мрежата • Задръж ляв клик: Забиване • M: Режим • Esc: Пауза',
+    controlsHintTouch:
+      'Докосни и плъзни за прицел, пусни за удар • Бутони СКЪСЕН / ЗАБИВАНЕ долу вдясно',
     modeEasy: 'Лесен',
     modeManual: 'Ръчен',
     modeShortLabel: 'Режим',
 
+    // Touch & mobile UI
+    rotatePhone: 'Завърти телефона',
+    fullscreen: 'Цял екран',
+    exitFullscreen: 'Изход от цял екран',
+    pauseButton: 'Пауза',
+    dropButton: 'СКЪСЕН',
+    smashButton: 'ЗАБИВАНЕ',
+
     // Serve prompts
     yourServePrompt: 'Твой сервис — кликни за подаване',
+    yourServePromptTouch: 'Твой сервис — докосни и пусни за подаване',
     opponentServePrompt: 'Ванко сервира...',
     servingBadge: 'СЕРВИС',
 

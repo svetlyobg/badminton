@@ -8,11 +8,20 @@ export interface MouseDelta {
   dy: number;
 }
 
+export function isTouchDevice(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    window.matchMedia('(pointer: coarse)').matches
+  );
+}
+
 export class InputManager {
   private readonly targetElement: HTMLElement;
   private readonly keysDown = new Set<string>();
   private mouseDx = 0;
   private mouseDy = 0;
+  private virtualMoveX = 0;
+  private virtualMoveZ = 0;
   private leftMouseDown = false;
   private leftClickQueued = false;
   private rightClickQueued = false;
@@ -46,9 +55,14 @@ export class InputManager {
     return { dx, dy };
   }
 
+  public setVirtualMoveAxes(x: number, z: number): void {
+    this.virtualMoveX = x;
+    this.virtualMoveZ = z;
+  }
+
   public getMoveAxes(): MoveAxes {
-    let x = 0;
-    let z = 0;
+    let x = this.virtualMoveX;
+    let z = this.virtualMoveZ;
 
     if (this.keysDown.has('KeyA') || this.keysDown.has('ArrowLeft')) x -= 1;
     if (this.keysDown.has('KeyD') || this.keysDown.has('ArrowRight')) x += 1;

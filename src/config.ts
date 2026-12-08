@@ -93,6 +93,15 @@ export const RENDERER = {
   toneMappingExposure: 1.22,
 } as const;
 
+export const MOBILE = {
+  maxPixelRatio: 1.5,
+  shadowMapSize: 1024,
+  reducedDecor: true,
+  virtualJoystickEnabled: false, // optional virtual joystick bottom-left (default OFF)
+  joystickMaxRadiusPx: 44,
+  joystickDeadzone: 0.14,
+} as const;
+
 export const COURT = {
   // Real singles badminton court dimensions (meters)
   length: 13.4,

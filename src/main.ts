@@ -1,16 +1,18 @@
 import * as THREE from 'three';
 import {
   CAMERA,
+  MOBILE,
   OPPONENT,
   PLAYER,
   RENDERER,
+  SHOTS,
   SIM,
   type Difficulty,
 } from './config';
 import { buildCourtScene } from './court';
 import { GameHUD } from './hud';
 import { getShotLabel, t } from './i18n';
-import { InputManager } from './input';
+import { InputManager, isTouchDevice } from './input';
 import { OpponentAI } from './opponent';
 import { PlayerRacket, type MissReason } from './racket';
 import { MatchRules } from './rules';
@@ -33,9 +35,12 @@ function init(): void {
     throw new Error('Missing #app container element');
   }
 
-  // Renderer
+  const isTouch = isTouchDevice();
+
+  // Renderer (lower pixel ratio & shadow map on mobile for 60 fps)
   const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, RENDERER.maxPixelRatio));
+  const maxDpr = isTouch ? MOBILE.maxPixelRatio : RENDERER.maxPixelRatio;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxDpr));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -45,7 +50,7 @@ function init(): void {
 
   // Scene
   const scene = new THREE.Scene();
-  buildCourtScene(scene);
+  buildCourtScene(scene, isTouch);
 
   // Core game entities
   const shuttle = new Shuttle();
@@ -92,49 +97,141 @@ function init(): void {
     positionForServe();
     hud.setScore(rules.playerScore, rules.opponentScore, rules.server);
     hud.setPhase(rules.phase);
-    input.requestPointerLock();
+    if (!isTouch) {
+      input.requestPointerLock();
+    }
   };
 
-  const hud = new GameHUD(container, {
-    onStartMatch: () => {
-      startFreshMatch();
+  const hud = new GameHUD(
+    container,
+    {
+      onStartMatch: () => {
+        startFreshMatch();
+      },
+      onResume: () => {
+        rules.resume();
+        hud.setPhase(rules.phase);
+        if (!isTouch) {
+          input.requestPointerLock();
+        }
+      },
+      onRestartMatch: () => {
+        startFreshMatch();
+      },
+      onSelectDifficulty: (diff: Difficulty) => {
+        opponent.setDifficulty(diff);
+      },
+      onPause: () => {
+        if (rules.isPlaying) {
+          rules.pause();
+          hud.setPhase('paused');
+        }
+      },
+      onTouchDrop: () => {
+        if (rules.phase === 'rally') {
+          racket.queueEasyClick({
+            leftClicked: true,
+            rightClicked: false,
+            isShiftDown: true,
+          });
+        }
+      },
+      onTouchSmash: () => {
+        if (rules.phase === 'rally') {
+          racket.queueEasyClick({
+            leftClicked: false,
+            rightClicked: true,
+            isShiftDown: false,
+          });
+        }
+      },
+      onJoystickMove: (x: number, z: number) => {
+        input.setVirtualMoveAxes(x, z);
+      },
     },
-    onResume: () => {
-      rules.resume();
-      hud.setPhase(rules.phase);
-      input.requestPointerLock();
-    },
-    onRestartMatch: () => {
-      startFreshMatch();
-    },
-    onSelectDifficulty: (diff: Difficulty) => {
-      opponent.setDifficulty(diff);
-    },
-  });
+    isTouch,
+  );
 
   hud.setDifficulty(OPPONENT.defaultDifficulty);
   hud.setControlMode(racket.controlMode);
   hud.setScore(rules.playerScore, rules.opponentScore, rules.server);
   hud.setPhase('start');
 
-  // Pause automatically when Esc / pointer lock exits during an active match
-  input.onLockChange((locked) => {
-    if (!locked && rules.isPlaying) {
-      rules.pause();
-      hud.setPhase('paused');
-    }
-  });
+  // Portrait orientation guard on touch devices
+  let isPortraitBlocked = false;
+  const checkOrientation = (): void => {
+    if (!isTouch) return;
+    isPortraitBlocked = window.innerHeight > window.innerWidth;
+    hud.setPortraitBlocked(isPortraitBlocked);
+  };
+  checkOrientation();
 
-  // Keyboard shortcuts (M to toggle Easy/Manual, Space to serve when player's serve)
+  // Pause automatically when Esc / pointer lock exits during an active match (desktop only)
+  if (!isTouch) {
+    input.onLockChange((locked) => {
+      if (!locked && rules.isPlaying) {
+        rules.pause();
+        hud.setPhase('paused');
+      }
+    });
+  }
+
+  // Touch aim on drag, hit/serve on release (touch devices only)
+  if (isTouch) {
+    let activeAimPointerId: number | null = null;
+
+    const updateAimFromTouch = (clientX: number, clientY: number): void => {
+      const normX = (clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+      const normY = 1 - (clientY / Math.max(1, window.innerHeight)) * 2;
+      racket.setEasyAim(normX, normY);
+    };
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (!rules.isPlaying || isPortraitBlocked) return;
+      if (activeAimPointerId !== null) return;
+      activeAimPointerId = e.pointerId;
+      updateAimFromTouch(e.clientX, e.clientY);
+    });
+
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== activeAimPointerId) return;
+      updateAimFromTouch(e.clientX, e.clientY);
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (e.pointerId !== activeAimPointerId) return;
+      activeAimPointerId = null;
+      if (!rules.isPlaying || isPortraitBlocked) return;
+      updateAimFromTouch(e.clientX, e.clientY);
+
+      if (rules.phase === 'serve_player') {
+        executePlayerServe();
+      } else if (rules.phase === 'rally') {
+        racket.queueEasyClick({
+          leftClicked: true,
+          rightClicked: false,
+          isShiftDown: false,
+        });
+      }
+    });
+
+    renderer.domElement.addEventListener('pointercancel', (e) => {
+      if (e.pointerId === activeAimPointerId) {
+        activeAimPointerId = null;
+      }
+    });
+  }
+
+  // Keyboard shortcuts (M to toggle Easy/Manual on desktop, Space to serve when player's serve)
   window.addEventListener('keydown', (e) => {
     if (e.repeat) return;
-    if (e.code === 'KeyM') {
+    if (e.code === 'KeyM' && !isTouch) {
       const nextMode = racket.toggleControlMode();
       hud.setControlMode(nextMode);
     } else if (
       e.code === 'Space' &&
       rules.phase === 'serve_player' &&
-      input.isPointerLocked
+      (input.isPointerLocked || isTouch)
     ) {
       e.preventDefault();
       executePlayerServe();
@@ -166,12 +263,15 @@ function init(): void {
     hud.setPhase(rules.phase);
   };
 
-  // Keep viewport and projection aspect ratio synced on resize
-  window.addEventListener('resize', () => {
+  // Keep viewport, aspect ratio, and orientation guard synced on resize
+  const handleResize = (): void => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
-  });
+    checkOrientation();
+  };
+  window.addEventListener('resize', handleResize);
+  window.addEventListener('orientationchange', handleResize);
 
   const updateCameraTracking = (frameDt: number): void => {
     let targetYaw = 0;
@@ -253,7 +353,7 @@ function init(): void {
   let lastTime = performance.now();
 
   const fixedUpdate = (dt: number, nowMs: number): void => {
-    if (!rules.isPlaying) {
+    if (!rules.isPlaying || isPortraitBlocked) {
       return;
     }
 
@@ -342,12 +442,21 @@ function init(): void {
       lastObservedPhase = rules.phase;
     }
 
-    if (rules.isPlaying) {
+    if (rules.isPlaying && !isPortraitBlocked) {
       shuttle.renderUpdate(alpha, frameDt);
       updateCameraTracking(frameDt);
     }
 
+    if (isTouch) {
+      const canSmash =
+        rules.phase === 'rally' &&
+        shuttle.inFlight &&
+        shuttle.position.y >= SHOTS.overheadMinY;
+      hud.setSmashAvailable(canSmash);
+    }
+
     const showReticle =
+      !isTouch &&
       rules.isPlaying &&
       racket.controlMode === 'easy' &&
       input.isPointerLocked;
@@ -363,7 +472,7 @@ function init(): void {
     const frameDt = Math.min((now - lastTime) / 1000, SIM.maxFrameDt);
     lastTime = now;
 
-    if (rules.isPlaying) {
+    if (rules.isPlaying && !isPortraitBlocked && !isTouch) {
       const delta = input.consumeMouseDelta();
       if (delta.dx !== 0 || delta.dy !== 0) {
         racket.applyMouseDelta(delta.dx, delta.dy, now);
@@ -384,7 +493,7 @@ function init(): void {
         });
       }
     } else {
-      // Drain stale deltas/clicks while paused or in menus
+      // Drain stale deltas/clicks while paused, in menus, or on touch
       input.consumeMouseDelta();
       input.consumeLeftClick();
       input.consumeRightClick();

@@ -1,4 +1,4 @@
-import { SHOTS, type Difficulty } from './config';
+import { MOBILE, SHOTS, type Difficulty } from './config';
 import {
   getDifficultyLabel,
   onLanguageChange,
@@ -13,7 +13,20 @@ export interface HudCallbacks {
   onResume: () => void;
   onRestartMatch: () => void;
   onSelectDifficulty: (diff: Difficulty) => void;
+  onPause?: () => void;
+  onTouchDrop?: () => void;
+  onTouchSmash?: () => void;
+  onJoystickMove?: (x: number, z: number) => void;
 }
+
+const ROTATE_PHONE_SVG = `
+<svg viewBox="0 0 64 64" width="72" height="72" aria-hidden="true">
+  <rect x="18" y="8" width="28" height="48" rx="5" fill="none" stroke="#ffe47a" stroke-width="3.5" />
+  <circle cx="32" cy="49" r="2.2" fill="#ffe47a" />
+  <path d="M52 24 A20 20 0 0 1 42 52" fill="none" stroke="#2ec4b6" stroke-width="3.2" stroke-linecap="round" />
+  <polyline points="46,20 53,24 49,31" fill="none" stroke="#2ec4b6" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
+`;
 
 const HEART_LEAF_SVG = `
 <svg viewBox="0 0 64 64" width="54" height="54" aria-hidden="true">
@@ -325,6 +338,120 @@ function injectHudStyles(): void {
       color: #f3dfc1;
       opacity: 0.92;
     }
+
+    /* Touch top-right toolbar (Fullscreen + Pause) */
+    .hud-touch-top-actions {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+    }
+    .hud-touch-top-btn {
+      cursor: pointer;
+      border: 2px solid rgba(255, 228, 181, 0.45);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      color: #fff8eb;
+      background: rgba(45, 28, 16, 0.78);
+      touch-action: none;
+    }
+
+    /* Touch shot buttons bottom-right (DROP & SMASH) */
+    .hud-touch-shots {
+      position: absolute;
+      right: 18px;
+      bottom: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      align-items: flex-end;
+      pointer-events: none;
+    }
+    .hud-touch-shot-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      min-width: 108px;
+      height: 54px;
+      padding: 0 18px;
+      border-radius: 999px;
+      border: 3px solid #4e2d15;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.38);
+      touch-action: none;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+    .hud-touch-shot-btn:active {
+      transform: scale(0.94);
+    }
+    .hud-touch-drop-btn {
+      background: linear-gradient(180deg, #43d9c8 0%, #249e92 100%);
+      color: #0b2623;
+      border-color: #145e57;
+    }
+    .hud-touch-smash-btn {
+      background: linear-gradient(180deg, #ff785a 0%, #d93b26 100%);
+      color: #fff8f5;
+      border-color: #70180d;
+    }
+    .hud-touch-smash-btn.hidden {
+      display: none;
+    }
+
+    /* Optional touch virtual joystick bottom-left */
+    .hud-joystick-base {
+      position: absolute;
+      left: 24px;
+      bottom: 84px;
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      background: rgba(28, 22, 16, 0.38);
+      border: 2.5px solid rgba(255, 240, 200, 0.5);
+      pointer-events: auto;
+      touch-action: none;
+    }
+    .hud-joystick-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: rgba(255, 225, 110, 0.85);
+      border: 2px solid #5c3715;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    /* Portrait orientation warning overlay on touch devices */
+    .hud-rotate-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 100;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      background: rgba(28, 20, 14, 0.94);
+      color: #fff6dc;
+      font-size: 24px;
+      font-weight: 800;
+      text-align: center;
+      padding: 24px;
+      pointer-events: auto;
+    }
+    .hud-rotate-overlay.visible {
+      display: flex;
+    }
   `;
   document.head.appendChild(style);
 }
@@ -332,6 +459,7 @@ function injectHudStyles(): void {
 export class GameHUD {
   private readonly root: HTMLElement;
   private readonly callbacks: HudCallbacks;
+  private readonly isTouch: boolean;
 
   // Scoreboard elements
   private readonly playerNameEl: HTMLElement;
@@ -349,6 +477,18 @@ export class GameHUD {
   private readonly rallySubEl: HTMLElement;
   private readonly shotBadgeEl: HTMLElement;
   private readonly reticleEl: HTMLElement;
+
+  // Touch-only UI elements
+  private readonly touchTopActionsEl: HTMLElement | null = null;
+  private readonly fullscreenBtn: HTMLButtonElement | null = null;
+  private readonly pauseBtn: HTMLButtonElement | null = null;
+  private readonly touchShotsEl: HTMLElement | null = null;
+  private readonly dropBtn: HTMLButtonElement | null = null;
+  private readonly smashBtn: HTMLButtonElement | null = null;
+  private readonly joystickBaseEl: HTMLElement | null = null;
+  private readonly joystickKnobEl: HTMLElement | null = null;
+  private readonly rotateOverlayEl: HTMLElement | null = null;
+  private readonly rotateTextEl: HTMLElement | null = null;
 
   // Modal elements
   private readonly modalBackdrop: HTMLElement;
@@ -370,10 +510,16 @@ export class GameHUD {
   private server: Side = 'player';
   private matchWinner: Side | null = null;
   private shotBadgeTimeout: number | null = null;
+  private smashAvailable = false;
 
-  constructor(container: HTMLElement, callbacks: HudCallbacks) {
+  constructor(
+    container: HTMLElement,
+    callbacks: HudCallbacks,
+    isTouch = false,
+  ) {
     injectHudStyles();
     this.callbacks = callbacks;
+    this.isTouch = isTouch;
 
     this.root = document.createElement('div');
     this.root.className = 'hud-root';
@@ -445,6 +591,92 @@ export class GameHUD {
     this.reticleEl = document.createElement('div');
     this.reticleEl.className = 'hud-reticle';
     this.root.appendChild(this.reticleEl);
+
+    // Touch-only controls (completely omitted on desktop)
+    if (this.isTouch) {
+      this.statusPillEl.style.display = 'none';
+
+      // Top-right Fullscreen + Pause toolbar
+      this.touchTopActionsEl = document.createElement('div');
+      this.touchTopActionsEl.className = 'hud-touch-top-actions';
+
+      if (document.fullscreenEnabled) {
+        this.fullscreenBtn = document.createElement('button');
+        this.fullscreenBtn.type = 'button';
+        this.fullscreenBtn.className = 'hud-touch-top-btn';
+        this.fullscreenBtn.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+        });
+        this.fullscreenBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.toggleFullscreen();
+        });
+        this.touchTopActionsEl.appendChild(this.fullscreenBtn);
+        document.addEventListener('fullscreenchange', () => {
+          this.refreshText();
+        });
+      }
+
+      this.pauseBtn = document.createElement('button');
+      this.pauseBtn.type = 'button';
+      this.pauseBtn.className = 'hud-touch-top-btn';
+      this.pauseBtn.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+      });
+      this.pauseBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.callbacks.onPause?.();
+      });
+      this.touchTopActionsEl.appendChild(this.pauseBtn);
+      this.root.appendChild(this.touchTopActionsEl);
+
+      // Bottom-right DROP & SMASH buttons
+      this.touchShotsEl = document.createElement('div');
+      this.touchShotsEl.className = 'hud-touch-shots';
+      this.touchShotsEl.style.display = 'none';
+
+      this.smashBtn = document.createElement('button');
+      this.smashBtn.type = 'button';
+      this.smashBtn.className = 'hud-touch-shot-btn hud-touch-smash-btn hidden';
+      this.smashBtn.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        this.callbacks.onTouchSmash?.();
+      });
+
+      this.dropBtn = document.createElement('button');
+      this.dropBtn.type = 'button';
+      this.dropBtn.className = 'hud-touch-shot-btn hud-touch-drop-btn';
+      this.dropBtn.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        this.callbacks.onTouchDrop?.();
+      });
+
+      this.touchShotsEl.append(this.smashBtn, this.dropBtn);
+      this.root.appendChild(this.touchShotsEl);
+
+      // Optional virtual joystick bottom-left (controlled by MOBILE.virtualJoystickEnabled)
+      if (MOBILE.virtualJoystickEnabled) {
+        this.joystickBaseEl = document.createElement('div');
+        this.joystickBaseEl.className = 'hud-joystick-base';
+        this.joystickBaseEl.style.display = 'none';
+        this.joystickKnobEl = document.createElement('div');
+        this.joystickKnobEl.className = 'hud-joystick-knob';
+        this.joystickBaseEl.appendChild(this.joystickKnobEl);
+        this.bindJoystickEvents(this.joystickBaseEl, this.joystickKnobEl);
+        this.root.appendChild(this.joystickBaseEl);
+      }
+
+      // Portrait-orientation rotate warning overlay
+      this.rotateOverlayEl = document.createElement('div');
+      this.rotateOverlayEl.className = 'hud-rotate-overlay';
+      const iconWrap = document.createElement('div');
+      iconWrap.innerHTML = ROTATE_PHONE_SVG;
+      this.rotateTextEl = document.createElement('div');
+      this.rotateOverlayEl.append(iconWrap, this.rotateTextEl);
+      this.root.appendChild(this.rotateOverlayEl);
+    }
 
     // Modal overlay (Start / Pause / Game Over)
     this.modalBackdrop = document.createElement('div');
@@ -569,7 +801,9 @@ export class GameHUD {
 
     if (phase === 'serve_player') {
       this.servePromptEl.style.display = 'block';
-      this.servePromptEl.textContent = t('yourServePrompt');
+      this.servePromptEl.textContent = this.isTouch
+        ? t('yourServePromptTouch')
+        : t('yourServePrompt');
     } else if (phase === 'serve_opponent') {
       this.servePromptEl.style.display = 'block';
       this.servePromptEl.textContent = t('opponentServePrompt');
@@ -577,7 +811,111 @@ export class GameHUD {
       this.servePromptEl.style.display = 'none';
     }
 
+    if (this.isTouch) {
+      const inActiveMatch =
+        phase === 'serve_player' ||
+        phase === 'serve_opponent' ||
+        phase === 'rally' ||
+        phase === 'between_rallies';
+      if (this.pauseBtn) {
+        this.pauseBtn.style.display = inActiveMatch ? 'inline-block' : 'none';
+      }
+      if (this.touchShotsEl) {
+        this.touchShotsEl.style.display = phase === 'rally' ? 'flex' : 'none';
+      }
+      if (this.joystickBaseEl) {
+        this.joystickBaseEl.style.display = inActiveMatch ? 'block' : 'none';
+      }
+      if (phase !== 'rally') {
+        this.setSmashAvailable(false);
+      }
+    }
+
     this.refreshText();
+  }
+
+  public setSmashAvailable(available: boolean): void {
+    if (this.smashAvailable === available) return;
+    this.smashAvailable = available;
+    if (this.smashBtn) {
+      this.smashBtn.classList.toggle('hidden', !available);
+    }
+  }
+
+  public setPortraitBlocked(isPortrait: boolean): void {
+    if (this.rotateOverlayEl) {
+      this.rotateOverlayEl.classList.toggle('visible', isPortrait);
+    }
+  }
+
+  private toggleFullscreen(): void {
+    try {
+      if (document.fullscreenElement) {
+        void document.exitFullscreen();
+      } else {
+        void document.documentElement.requestFullscreen();
+      }
+    } catch {
+      // Ignore fullscreen errors on unsupported browsers
+    }
+  }
+
+  private bindJoystickEvents(base: HTMLElement, knob: HTMLElement): void {
+    let activePointerId: number | null = null;
+    const maxR = MOBILE.joystickMaxRadiusPx;
+
+    const updateFromPointer = (clientX: number, clientY: number): void => {
+      const rect = base.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+      knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+
+      const nx = dx / maxR;
+      const nz = dy / maxR;
+      if (Math.hypot(nx, nz) < MOBILE.joystickDeadzone) {
+        this.callbacks.onJoystickMove?.(0, 0);
+      } else {
+        this.callbacks.onJoystickMove?.(nx, nz);
+      }
+    };
+
+    const resetJoystick = (): void => {
+      activePointerId = null;
+      knob.style.transform = 'translate(-50%, -50%)';
+      this.callbacks.onJoystickMove?.(0, 0);
+    };
+
+    base.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      activePointerId = e.pointerId;
+      base.setPointerCapture(e.pointerId);
+      updateFromPointer(e.clientX, e.clientY);
+    });
+
+    base.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== activePointerId) return;
+      e.stopPropagation();
+      updateFromPointer(e.clientX, e.clientY);
+    });
+
+    base.addEventListener('pointerup', (e) => {
+      if (e.pointerId !== activePointerId) return;
+      e.stopPropagation();
+      resetJoystick();
+    });
+
+    base.addEventListener('pointercancel', (e) => {
+      if (e.pointerId !== activePointerId) return;
+      resetJoystick();
+    });
   }
 
   public showRallyResult(reason: RallyEndReason, winner: Side): void {
@@ -643,9 +981,29 @@ export class GameHUD {
     this.statusPillEl.textContent = `${getDifficultyLabel(this.currentDifficulty)} • ${t('modeShortLabel')}: ${modeText} (M)`;
 
     if (this.currentPhase === 'serve_player') {
-      this.servePromptEl.textContent = t('yourServePrompt');
+      this.servePromptEl.textContent = this.isTouch
+        ? t('yourServePromptTouch')
+        : t('yourServePrompt');
     } else if (this.currentPhase === 'serve_opponent') {
       this.servePromptEl.textContent = t('opponentServePrompt');
+    }
+
+    if (this.fullscreenBtn) {
+      this.fullscreenBtn.textContent = document.fullscreenElement
+        ? t('exitFullscreen')
+        : t('fullscreen');
+    }
+    if (this.pauseBtn) {
+      this.pauseBtn.textContent = t('pauseButton');
+    }
+    if (this.dropBtn) {
+      this.dropBtn.textContent = t('dropButton');
+    }
+    if (this.smashBtn) {
+      this.smashBtn.textContent = t('smashButton');
+    }
+    if (this.rotateTextEl) {
+      this.rotateTextEl.textContent = t('rotatePhone');
     }
 
     this.diffLabelEl.textContent = t('difficultyLabel');
@@ -654,8 +1012,9 @@ export class GameHUD {
     this.diffButtons.get('hard')!.textContent = t('diffHard');
     this.langBtn.textContent = t('languageToggle');
 
-    this.controlsHintEl.textContent =
-      this.currentMode === 'easy'
+    this.controlsHintEl.textContent = this.isTouch
+      ? t('controlsHintTouch')
+      : this.currentMode === 'easy'
         ? t('controlsHintEasy')
         : t('controlsHintManual');
 
@@ -663,7 +1022,9 @@ export class GameHUD {
       this.modalTitleEl.textContent = t('gameTitle');
       this.modalSubtitleEl.textContent = t('gameSubtitle');
       this.modalScoreEl.style.display = 'none';
-      this.primaryBtn.textContent = t('clickToPlay');
+      this.primaryBtn.textContent = this.isTouch
+        ? t('tapToPlay')
+        : t('clickToPlay');
       this.secondaryBtn.style.display = 'none';
     } else if (this.currentPhase === 'paused') {
       this.modalTitleEl.textContent = t('paused');

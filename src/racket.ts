@@ -347,6 +347,11 @@ export class PlayerRacket {
     return { x: this.aimX, y: this.aimY };
   }
 
+  public setEasyAim(normX: number, normY: number): void {
+    this.aimX = THREE.MathUtils.clamp(normX, -1, 1);
+    this.aimY = THREE.MathUtils.clamp(normY, -1, 1);
+  }
+
   public get isShuttleInHitZone(): boolean {
     return this.inEasyHitZone;
   }

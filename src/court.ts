@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COLORS, COURT, LIGHTING, SURROUNDINGS } from './config';
+import { COLORS, COURT, LIGHTING, MOBILE, SURROUNDINGS } from './config';
 
 // Deterministic pseudo-random helper for repeatable organic placement of yard details.
 function seededRandom(seed: number): () => number {
@@ -86,7 +86,7 @@ function createNetTexture(): THREE.CanvasTexture {
   return texture;
 }
 
-export function createLights(scene: THREE.Scene): void {
+export function createLights(scene: THREE.Scene, isMobile = false): void {
   scene.background = new THREE.Color(LIGHTING.skyColor);
   scene.fog = new THREE.Fog(LIGHTING.fogColor, LIGHTING.fogNear, LIGHTING.fogFar);
 
@@ -110,7 +110,8 @@ export function createLights(scene: THREE.Scene): void {
     LIGHTING.sunPosition.z,
   );
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(LIGHTING.shadowMapSize, LIGHTING.shadowMapSize);
+  const shadowSize = isMobile ? MOBILE.shadowMapSize : LIGHTING.shadowMapSize;
+  sunLight.shadow.mapSize.set(shadowSize, shadowSize);
   sunLight.shadow.radius = LIGHTING.shadowRadius;
   sunLight.shadow.camera.left = -LIGHTING.shadowCameraExtent;
   sunLight.shadow.camera.right = LIGHTING.shadowCameraExtent;
@@ -244,7 +245,7 @@ export function createNet(): THREE.Group {
   return group;
 }
 
-export function createFence(): THREE.Group {
+export function createFence(reducedDecor = false): THREE.Group {
   const group = new THREE.Group();
   group.name = 'WoodenFence';
 
@@ -268,6 +269,21 @@ export function createFence(): THREE.Group {
     const runGroup = new THREE.Group();
     runGroup.position.set(x1, 0, z1);
     runGroup.rotation.y = angle;
+
+    if (reducedDecor) {
+      // Single low-draw-call wooden panel on mobile
+      const panelGeo = new THREE.BoxGeometry(
+        SURROUNDINGS.fencePlankThickness,
+        SURROUNDINGS.fenceHeight,
+        totalLen,
+      );
+      const panel = new THREE.Mesh(panelGeo, plankMatA);
+      panel.position.set(0, SURROUNDINGS.fenceHeight / 2, totalLen / 2);
+      panel.receiveShadow = true;
+      runGroup.add(panel);
+      group.add(runGroup);
+      return;
+    }
 
     const count = Math.floor(totalLen / step);
     for (let i = 0; i <= count; i++) {
@@ -316,7 +332,7 @@ export function createFence(): THREE.Group {
   return group;
 }
 
-export function createTrees(): THREE.Group {
+export function createTrees(reducedDecor = false): THREE.Group {
   const group = new THREE.Group();
   group.name = 'Trees';
 
@@ -355,32 +371,34 @@ export function createTrees(): THREE.Group {
     mainCrown.castShadow = true;
     tree.add(mainCrown);
 
-    for (let k = 0; k < 2; k++) {
-      const puffGeo = new THREE.DodecahedronGeometry(treeSpec.crownRadius * 0.72, 1);
-      const puff = new THREE.Mesh(puffGeo, foliageMats[k === 0 ? 0 : 2]);
-      puff.position.set(
-        (k === 0 ? -0.65 : 0.65) * treeSpec.crownRadius,
-        crownY - 0.25 + k * 0.35,
-        (rand() - 0.5) * treeSpec.crownRadius * 0.6,
-      );
-      puff.castShadow = true;
-      tree.add(puff);
-    }
+    if (!reducedDecor) {
+      for (let k = 0; k < 2; k++) {
+        const puffGeo = new THREE.DodecahedronGeometry(treeSpec.crownRadius * 0.72, 1);
+        const puff = new THREE.Mesh(puffGeo, foliageMats[k === 0 ? 0 : 2]);
+        puff.position.set(
+          (k === 0 ? -0.65 : 0.65) * treeSpec.crownRadius,
+          crownY - 0.25 + k * 0.35,
+          (rand() - 0.5) * treeSpec.crownRadius * 0.6,
+        );
+        puff.castShadow = true;
+        tree.add(puff);
+      }
 
-    // Fruits (plums or apples) tucked on the outer crown
-    const fruitMat = treeSpec.fruit === 'plum' ? plumMat : appleMat;
-    const fruitGeo = new THREE.SphereGeometry(SURROUNDINGS.treeFruitRadius, 6, 6);
-    for (let f = 0; f < SURROUNDINGS.treeFruitsPerTree; f++) {
-      const theta = (f / SURROUNDINGS.treeFruitsPerTree) * Math.PI * 2 + rand() * 0.5;
-      const phi = 0.55 + rand() * 0.65;
-      const r = treeSpec.crownRadius * 0.92;
-      const fruit = new THREE.Mesh(fruitGeo, fruitMat);
-      fruit.position.set(
-        Math.sin(phi) * Math.cos(theta) * r,
-        crownY + Math.cos(phi) * r,
-        Math.sin(phi) * Math.sin(theta) * r,
-      );
-      tree.add(fruit);
+      // Fruits (plums or apples) tucked on the outer crown
+      const fruitMat = treeSpec.fruit === 'plum' ? plumMat : appleMat;
+      const fruitGeo = new THREE.SphereGeometry(SURROUNDINGS.treeFruitRadius, 6, 6);
+      for (let f = 0; f < SURROUNDINGS.treeFruitsPerTree; f++) {
+        const theta = (f / SURROUNDINGS.treeFruitsPerTree) * Math.PI * 2 + rand() * 0.5;
+        const phi = 0.55 + rand() * 0.65;
+        const r = treeSpec.crownRadius * 0.92;
+        const fruit = new THREE.Mesh(fruitGeo, fruitMat);
+        fruit.position.set(
+          Math.sin(phi) * Math.cos(theta) * r,
+          crownY + Math.cos(phi) * r,
+          Math.sin(phi) * Math.sin(theta) * r,
+        );
+        tree.add(fruit);
+      }
     }
 
     group.add(tree);
@@ -585,14 +603,17 @@ export function createHills(): THREE.Group {
   return group;
 }
 
-export function buildCourtScene(scene: THREE.Scene): void {
-  createLights(scene);
+export function buildCourtScene(scene: THREE.Scene, isMobile = false): void {
+  const reducedDecor = isMobile && MOBILE.reducedDecor;
+  createLights(scene, isMobile);
   scene.add(createGroundAndCourt());
   scene.add(createNet());
-  scene.add(createFence());
-  scene.add(createTrees());
-  scene.add(createGrapeArbor());
-  scene.add(createVegetablePatch());
+  scene.add(createFence(reducedDecor));
+  scene.add(createTrees(reducedDecor));
+  if (!reducedDecor) {
+    scene.add(createGrapeArbor());
+    scene.add(createVegetablePatch());
+  }
   scene.add(createHouses());
   scene.add(createHills());
 }
