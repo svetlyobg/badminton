@@ -7,6 +7,8 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Vite](https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vite.dev/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-f4d35e?style=for-the-badge)](LICENSE)
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?style=social&logo=linkedin)](https://www.linkedin.com/in/svetlozar-kosev-m-sc-it-278058144/)
+![GitHub repo size](https://img.shields.io/github/repo-size/svetlyobg/badminton)
 
 Бадминтон (федербал) от първо лице в слънчев български селски двор. Прототип със собствена физика на перцето (квадратично въздушно съпротивление), реални размери на единичен корт, автоматични удари според височината на контакта, AI противник (**Ванко**) и интерфейс на български и английски.
 
@@ -47,6 +49,26 @@ npm run dev
 
 ```bash
 npm run build
+```
+
+## Структура на проекта
+
+Размерите са на файловете, следени от git (без `node_modules/` и `dist/`).
+
+```text
+badminton/                      ~2.6 MB
+├── .github/workflows/          1.0 KB   деплой в GitHub Pages
+├── docs/                       301.7 KB screenshot.png
+├── sample-images/              2.15 MB  3 референтни снимки (JPG)
+├── src/                        137.5 KB TypeScript код (10 файла)
+│   ├── main.ts, shuttle.ts, racket.ts, opponent.ts
+│   ├── court.ts, rules.ts, input.ts, hud.ts
+│   └── config.ts, i18n.ts
+├── index.html, vite.config.ts, tsconfig.json, package.json
+├── package-lock.json           37.2 KB
+├── SPEC.md, PROMPT.md          7.8 KB
+├── README.md, README.bg.md     6.9 KB
+└── LICENSE
 ```
 
 ## Лиценз
