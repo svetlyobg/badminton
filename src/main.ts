@@ -9,6 +9,7 @@ import {
   SIM,
   type Difficulty,
 } from './config';
+import { GameAudio } from './audio';
 import { buildCourtScene } from './court';
 import { GameHUD } from './hud';
 import { getShotLabel, t } from './i18n';
@@ -89,6 +90,7 @@ async function init(): Promise<void> {
   opponent.addToScene(scene);
 
   const rules = new MatchRules();
+  const audio = new GameAudio();
 
   // First-person camera with smooth head tracking
   const camera = new THREE.PerspectiveCamera(
@@ -174,12 +176,17 @@ async function init(): Promise<void> {
       onJoystickMove: (x: number, z: number) => {
         input.setVirtualMoveAxes(x, z);
       },
+      onToggleSound: () => {
+        audio.unlock();
+        hud.setSoundOn(!audio.toggleMuted());
+      },
     },
     isTouch,
   );
 
   hud.setDifficulty(OPPONENT.defaultDifficulty);
   hud.setControlMode(racket.controlMode);
+  hud.setSoundOn(!audio.isMuted);
   hud.setScore(rules.playerScore, rules.opponentScore, rules.server);
   hud.setPhase('start');
 
@@ -254,6 +261,8 @@ async function init(): Promise<void> {
     if (e.code === 'KeyM' && !isTouch) {
       const nextMode = racket.toggleControlMode();
       hud.setControlMode(nextMode);
+    } else if (e.code === 'KeyN') {
+      hud.setSoundOn(!audio.toggleMuted());
     } else if (
       e.code === 'Space' &&
       rules.phase === 'serve_player' &&
@@ -267,6 +276,7 @@ async function init(): Promise<void> {
   const executePlayerServe = (): void => {
     const setup = rules.getServiceSetup();
     racket.performUnderhandServe(shuttle, playerX, playerZ, setup.targetBox);
+    audio.playHit(shuttle.position, 'serve');
     rules.registerServe('player');
     hud.setPhase(rules.phase);
     hud.showShotBadge(getShotLabel('serve'));
@@ -285,6 +295,7 @@ async function init(): Promise<void> {
       Math.random(),
     );
     opponent.serveToPlayer(shuttle, targetX, targetZ);
+    audio.playHit(shuttle.position, 'serve');
     rules.registerServe('opponent');
     hud.setPhase(rules.phase);
   };
@@ -427,16 +438,21 @@ async function init(): Promise<void> {
     );
     if (hit) {
       rules.registerHit('player');
+      audio.playHit(shuttle.position, hit.shotType);
       hud.showShotBadge(getShotLabel(hit.shotType));
     }
 
     const aiShot = opponent.fixedUpdate(dt, shuttle);
     if (aiShot) {
       rules.registerHit('opponent');
+      audio.playHit(shuttle.position, aiShot);
     }
 
     const event = shuttle.fixedUpdate(dt);
-    if (event === 'floor') {
+    if (event === 'net') {
+      audio.playNet(shuttle.position);
+    } else if (event === 'floor') {
+      audio.playLand(shuttle.position);
       const outcome = rules.resolveFloorLanding(
         shuttle.position.x,
         shuttle.position.z,
@@ -444,6 +460,7 @@ async function init(): Promise<void> {
       );
       hud.setScore(rules.playerScore, rules.opponentScore, rules.server);
       hud.showRallyResult(outcome.reason, outcome.winner);
+      audio.playPoint(outcome.winner === 'player');
 
       if (outcome.matchWinner) {
         if (document.pointerLockElement) {
@@ -489,6 +506,7 @@ async function init(): Promise<void> {
     const aim = racket.easyAim;
     hud.updateReticle(showReticle, aim.x, aim.y, racket.isShuttleInHitZone);
 
+    audio.update(camera);
     renderer.render(scene, camera);
   };
 

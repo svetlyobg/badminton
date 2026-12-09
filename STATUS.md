@@ -1,6 +1,6 @@
 # Project status – POV Badminton
 
-_Last updated: 2026-12-08_
+_Last updated: 2026-12-09_
 
 ## Basics
 - Folder: `C:\Users\Svet\Documents\claude\games\badminton`
@@ -20,6 +20,11 @@ _Last updated: 2026-12-08_
   Targets solved with `solveReturnVelocity` (shared in `shuttle.ts`), `playerAimError` 0.3 m
 - Miss feedback: TOO EARLY / TOO LATE / OUT OF REACH; aim marker on Vanko's side
 - Vanko makes unforced errors (`aiMistakeChance`)
+- Milestone 7: phone / tablet touch controls (drag to aim, release to hit, DROP / SMASH buttons, joystick, fullscreen, portrait guard) – commit `2435f1b`
+- Blender models from `public/models/` wired into the game (`src/models.ts`, placeholder fallback) – commit `7c474d1`
+- Sound (`src/audio.ts`): fully procedural Web Audio, no audio files, positional (listener follows the camera).
+  Racket hits (smash / normal / soft), shuttle landing and net, point chime, birds in the trees, a dog barking behind the back-left fence.
+  Mute: `N` on desktop, 🔊 button on touch, saved in `localStorage` (`badminton-muted`). Tunables in `AUDIO` at the end of `config.ts`
 
 ## Manual tuning in `src/config.ts` (do not revert)
 - Difficulty: easy 2.3 m/s / 450 ms / 0.95 m / 18 % mistakes; normal 3.7 / 240 / 0.55 / 9 %; hard 4.8 / 140 / 0.3 / 4 %
@@ -33,17 +38,15 @@ _Last updated: 2026-12-08_
   `shuttle`, `racket` (with hand, wristband, forearm), `vanko` (pivots LeftLeg / RightLeg / RacketArm / LeftArm),
   `tree_plum`, `tree_apple`, `house`, `fence_panel`, `grape_arbor`, `garden_patch`, `bucket`, `shovel`
 - Previews: `blender/preview_*.png`
-- Not yet wired into the game
+- Wired into the game (loaded in `src/models.ts`)
 
 ## In progress
-- Milestone 7: phone / tablet touch controls (Antigravity)
+- Sound: done locally, not committed yet (Antigravity to commit & push)
 
 ## Next
-1. Load the models from `public/models/` instead of placeholders (prompt prepared; move the garden patch next to the arbor, not under it – e.g. x 5.4, z 0.2)
-2. Sound (hits, birds, a dog behind the fence)
-3. Wind (pushes the shuttle, small indicator) and stamina (heart icon)
-4. Windows build with Tauri
-5. PWA ("Add to Home Screen") for iPhone
+1. Wind (pushes the shuttle, small indicator) and stamina (heart icon)
+2. Windows build with Tauri
+3. PWA ("Add to Home Screen") for iPhone
 
 ## Notes
 - `vite.config.ts` base must match the repo name (`/badminton/`)

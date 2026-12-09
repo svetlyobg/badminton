@@ -29,9 +29,9 @@ export const TRANSLATIONS = {
 
     // Controls hint
     controlsHintEasy:
-      'WASD: Move • Mouse: Aim • Left Click: Hit • Shift+Click: Drop / Net Shot • Right Click: Smash • M: Mode • Esc: Pause',
+      'WASD: Move • Mouse: Aim • Left Click: Hit • Shift+Click: Drop / Net Shot • Right Click: Smash • M: Mode • N: Sound • Esc: Pause',
     controlsHintManual:
-      'WASD: Move • Mouse: Swing • Shift: Drop / Net Shot • Hold Left Click: Smash • M: Mode • Esc: Pause',
+      'WASD: Move • Mouse: Swing • Shift: Drop / Net Shot • Hold Left Click: Smash • M: Mode • N: Sound • Esc: Pause',
     controlsHintTouch:
       'Touch & drag to aim, release to hit • DROP / SMASH buttons bottom-right',
     modeEasy: 'Easy',
@@ -43,6 +43,7 @@ export const TRANSLATIONS = {
     fullscreen: 'Fullscreen',
     exitFullscreen: 'Exit fullscreen',
     pauseButton: 'Pause',
+    soundToggle: 'Sound on/off (N)',
     dropButton: 'DROP',
     smashButton: 'SMASH',
 
@@ -99,9 +100,9 @@ export const TRANSLATIONS = {
 
     // Controls hint
     controlsHintEasy:
-      'WASD: Движение • Мишка: Прицел • Ляв клик: Удар • Shift+клик: Скъсен / На мрежата • Десен клик: Забиване • M: Режим • Esc: Пауза',
+      'WASD: Движение • Мишка: Прицел • Ляв клик: Удар • Shift+клик: Скъсен / На мрежата • Десен клик: Забиване • M: Режим • N: Звук • Esc: Пауза',
     controlsHintManual:
-      'WASD: Движение • Мишка: Замах • Shift: Скъсен / На мрежата • Задръж ляв клик: Забиване • M: Режим • Esc: Пауза',
+      'WASD: Движение • Мишка: Замах • Shift: Скъсен / На мрежата • Задръж ляв клик: Забиване • M: Режим • N: Звук • Esc: Пауза',
     controlsHintTouch:
       'Докосни и плъзни за прицел, пусни за удар • Бутони СКЪСЕН / ЗАБИВАНЕ долу вдясно',
     modeEasy: 'Лесен',
@@ -113,6 +114,7 @@ export const TRANSLATIONS = {
     fullscreen: 'Цял екран',
     exitFullscreen: 'Изход от цял екран',
     pauseButton: 'Пауза',
+    soundToggle: 'Звук вкл./изкл. (N)',
     dropButton: 'СКЪСЕН',
     smashButton: 'ЗАБИВАНЕ',
 

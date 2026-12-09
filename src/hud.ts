@@ -17,6 +17,7 @@ export interface HudCallbacks {
   onTouchDrop?: () => void;
   onTouchSmash?: () => void;
   onJoystickMove?: (x: number, z: number) => void;
+  onToggleSound?: () => void;
 }
 
 const ROTATE_PHONE_SVG = `
@@ -482,6 +483,8 @@ export class GameHUD {
   private readonly touchTopActionsEl: HTMLElement | null = null;
   private readonly fullscreenBtn: HTMLButtonElement | null = null;
   private readonly pauseBtn: HTMLButtonElement | null = null;
+  private readonly soundBtn: HTMLButtonElement | null = null;
+  private soundOn = true;
   private readonly touchShotsEl: HTMLElement | null = null;
   private readonly dropBtn: HTMLButtonElement | null = null;
   private readonly smashBtn: HTMLButtonElement | null = null;
@@ -616,6 +619,18 @@ export class GameHUD {
           this.refreshText();
         });
       }
+
+      this.soundBtn = document.createElement('button');
+      this.soundBtn.type = 'button';
+      this.soundBtn.className = 'hud-touch-top-btn';
+      this.soundBtn.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+      });
+      this.soundBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.callbacks.onToggleSound?.();
+      });
+      this.touchTopActionsEl.appendChild(this.soundBtn);
 
       this.pauseBtn = document.createElement('button');
       this.pauseBtn.type = 'button';
@@ -779,6 +794,11 @@ export class GameHUD {
   public setDifficulty(diff: Difficulty): void {
     this.currentDifficulty = diff;
     this.updateDifficultySelection();
+    this.refreshText();
+  }
+
+  public setSoundOn(on: boolean): void {
+    this.soundOn = on;
     this.refreshText();
   }
 
@@ -978,7 +998,7 @@ export class GameHUD {
 
     const modeText =
       this.currentMode === 'easy' ? t('modeEasy') : t('modeManual');
-    this.statusPillEl.textContent = `${getDifficultyLabel(this.currentDifficulty)} • ${t('modeShortLabel')}: ${modeText} (M)`;
+    this.statusPillEl.textContent = `${getDifficultyLabel(this.currentDifficulty)} • ${t('modeShortLabel')}: ${modeText} (M) • ${this.soundOn ? '🔊' : '🔇'} (N)`;
 
     if (this.currentPhase === 'serve_player') {
       this.servePromptEl.textContent = this.isTouch
@@ -995,6 +1015,10 @@ export class GameHUD {
     }
     if (this.pauseBtn) {
       this.pauseBtn.textContent = t('pauseButton');
+    }
+    if (this.soundBtn) {
+      this.soundBtn.textContent = this.soundOn ? '🔊' : '🔇';
+      this.soundBtn.title = t('soundToggle');
     }
     if (this.dropBtn) {
       this.dropBtn.textContent = t('dropButton');

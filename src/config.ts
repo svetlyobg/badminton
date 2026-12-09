@@ -537,3 +537,35 @@ export const SURROUNDINGS = {
     { x: -45, z: -60, radiusX: 32, radiusY: 11, radiusZ: 20, near: false },
   ],
 } as const;
+
+// Procedural Web Audio sound effects & backyard ambience (src/audio.ts)
+export const AUDIO = {
+  masterVolume: 0.8,
+  sfxVolume: 1.0,
+  ambienceVolume: 0.55,
+  // Distance attenuation (inverse model)
+  refDistance: 2.5,
+  rolloffFactor: 0.9,
+
+  // Racket hits
+  hitVolume: 0.9,
+  smashVolume: 1.25,
+  softShotVolume: 0.55, // drop / net shot
+  landVolume: 0.45,
+  netVolume: 0.5,
+  pointChimeVolume: 0.22,
+
+  // Birds in the trees
+  birdMinIntervalSec: 2.5,
+  birdMaxIntervalSec: 8.0,
+  birdVolume: 0.18,
+  birdHeight: 3.2,
+
+  // Neighbour's dog behind the back-left fence
+  dogFirstBarkMinSec: 10,
+  dogFirstBarkMaxSec: 20,
+  dogMinIntervalSec: 25,
+  dogMaxIntervalSec: 55,
+  dogVolume: 0.5,
+  dogPos: { x: -11.5, y: 0.5, z: -7.5 },
+} as const;
